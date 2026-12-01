@@ -103,7 +103,7 @@ async def add_message(
         role=role,
         content=content,
         status=status,
-        metadata_={},
+        message_metadata={},
     )
     db.add(message)
     await db.execute(
@@ -129,3 +129,64 @@ async def list_messages(
         .limit(limit)
     )
     return list((await db.execute(stmt)).scalars())
+
+
+async def get_recent_messages(
+    db: AsyncSession, conversation: Conversation, limit: int = 15
+) -> list[dict]:
+    """Get recent messages for context, formatted as dicts."""
+    stmt = (
+        select(Message)
+        .where(
+            Message.conversation_id == conversation.id,
+            Message.role.in_(("user", "assistant")),
+        )
+        .order_by(Message.sequence_id.desc())
+        .limit(limit)
+    )
+    messages = list((await db.execute(stmt)).scalars())
+    messages.reverse()  # Chronological order
+    return [
+        {
+            "role": m.role,
+            "content": m.content,
+            "sequence_id": m.sequence_id,
+            "created_at": m.created_at.isoformat() if m.created_at else None,
+        }
+        for m in messages
+    ]
+
+
+async def add_assistant_message(
+    db: AsyncSession,
+    conversation: Conversation,
+    content: str,
+    metadata: dict | None = None,
+    model_provider: str | None = None,
+    model_name: str | None = None,
+    input_tokens: int | None = None,
+    output_tokens: int | None = None,
+    status: str = "completed",
+) -> Message:
+    """Add an assistant message with full metadata."""
+    seq = conversation.next_sequence_id
+    message = Message(
+        conversation_id=conversation.id,
+        sequence_id=seq,
+        role="assistant",
+        content=content,
+        status=status,
+        message_metadata=metadata or {},
+        model_provider=model_provider,
+        model_name=model_name,
+        input_tokens=input_tokens,
+        output_tokens=output_tokens,
+    )
+    db.add(message)
+    await db.execute(
+        update(Conversation)
+        .where(Conversation.id == conversation.id)
+        .values(next_sequence_id=seq + 1, last_message_at=utcnow())
+    )
+    await db.commit()
+    return message

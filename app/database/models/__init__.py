@@ -1,4 +1,4 @@
 from app.database.models.base import Base
-from app.database.models.entities import Conversation, Customer, Message, VisitorSession
+from app.database.models.entities import Complaint, Conversation, Customer, Handoff, KnowledgeChunk, KnowledgeDocument, Lead, Message, VisitorSession
 
-__all__ = ["Base", "Conversation", "Customer", "Message", "VisitorSession"]
+__all__ = ["Base", "Complaint", "Conversation", "Customer", "Handoff", "KnowledgeChunk", "KnowledgeDocument", "Lead", "Message", "VisitorSession"]

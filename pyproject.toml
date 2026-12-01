@@ -1,16 +1,24 @@
 [project]
 name = "webidea-ai-support"
 version = "0.1.0"
-description = "Add your description here"
+description = "Web Idea Solution AI Customer Support Agent"
 requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.20.1",
     "asyncpg>=0.32.0",
+    "beautifulsoup4>=4.13.0",
+    "email-validator>=2.2.0",
     "fastapi>=0.165.0",
+    "langchain-core>=0.3.0",
+    "langchain-openai>=0.2.0",
+    "langgraph>=0.2.0",
     "pgvector>=0.5.1",
     "pydantic-settings>=2.16.3",
+    "python-multipart>=0.0.9",
     "sqlalchemy[asyncio]>=2",
     "structlog>=26.1.0",
+    "tenacity>=9.0.0",
+    "tiktoken>=0.8.0",
     "uvicorn[standard]>=0.55.0",
 ]
 

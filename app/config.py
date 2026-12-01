@@ -35,6 +35,24 @@ class Settings(BaseSettings):
     llm_base_url: str = "https://integrate.api.nvidia.com/v1"
     llm_api_key: str = ""
 
+    # Embedding settings
+    embedding_provider: str = "nvidia_nim"
+    embedding_model: str = ""
+    embedding_dimensions: int = 0
+    embedding_base_url: str = "https://integrate.api.nvidia.com/v1"
+    embedding_api_key: str = ""
+
+    # RAG settings
+    rag_top_k: int = 10
+    rag_final_k: int = 5
+    rag_chunk_size: int = 700
+    rag_chunk_overlap: int = 100
+    rag_min_evidence_policy: str = "conservative"  # conservative, moderate, permissive
+
+    # Reranker settings
+    reranker_provider: str = "none"
+    reranker_model: str = ""
+
     @field_validator("conversation_retention_days", mode="before")
     @classmethod
     def _empty_to_none(cls, v):

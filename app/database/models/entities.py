@@ -1,7 +1,9 @@
 import uuid
 from datetime import datetime
 
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
+    ARRAY,
     BigInteger,
     Boolean,
     CheckConstraint,
@@ -88,7 +90,7 @@ class Message(UUIDPKMixin, Base):
     role: Mapped[str] = mapped_column(String(16))
     content: Mapped[str] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(16), default="persisted")
-    metadata_: Mapped[dict] = mapped_column("metadata", JSONType, default=dict)
+    message_metadata: Mapped[dict] = mapped_column("metadata", JSONType, default=dict)
     model_provider: Mapped[str | None] = mapped_column(String(64))
     model_name: Mapped[str | None] = mapped_column(String(128))
     input_tokens: Mapped[int | None] = mapped_column(Integer)
@@ -96,3 +98,126 @@ class Message(UUIDPKMixin, Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     conversation: Mapped[Conversation] = relationship(back_populates="messages")
+
+
+class KnowledgeDocument(UUIDPKMixin, TimestampMixin, Base):
+    __tablename__ = "knowledge_documents"
+    __table_args__ = (
+        CheckConstraint(
+            "approval_status IN ('draft','approved','archived')",
+            name="ck_knowledge_documents_approval_status",
+        ),
+        Index("ix_knowledge_documents_active", "is_active"),
+    )
+
+    title: Mapped[str] = mapped_column(String(500))
+    source_type: Mapped[str] = mapped_column(String(32), index=True)  # website, faq, document, etc.
+    source_url: Mapped[str | None] = mapped_column(String(2048))
+    category: Mapped[str | None] = mapped_column(String(64), index=True)
+    language: Mapped[str | None] = mapped_column(String(16), default="en")
+    content_hash: Mapped[str] = mapped_column(String(64), index=True)
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    approval_status: Mapped[str] = mapped_column(String(16), default="draft")
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    owner: Mapped[str | None] = mapped_column(String(100))
+    last_reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    chunks: Mapped[list["KnowledgeChunk"]] = relationship(back_populates="document", cascade="all, delete-orphan")
+
+
+class KnowledgeChunk(UUIDPKMixin, Base):
+    __tablename__ = "knowledge_chunks"
+    __table_args__ = (
+        Index("ix_knowledge_chunks_document", "document_id"),
+        Index("ix_knowledge_chunks_active", "is_active"),
+        Index("ix_knowledge_chunks_embedding", "embedding", postgresql_using="hnsw", postgresql_ops={"embedding": "vector_cosine_ops"}),
+    )
+
+    document_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("knowledge_documents.id", ondelete="CASCADE"), index=True
+    )
+    chunk_index: Mapped[int] = mapped_column(Integer)
+    heading_path: Mapped[str | None] = mapped_column(String(500))
+    content: Mapped[str] = mapped_column(Text)
+    content_hash: Mapped[str] = mapped_column(String(64))
+    embedding: Mapped[list[float]] = mapped_column(Vector(1536))  # Dimension will be set at runtime
+    embedding_provider: Mapped[str] = mapped_column(String(64))
+    embedding_model: Mapped[str] = mapped_column(String(128))
+    index_version: Mapped[int] = mapped_column(Integer, default=1)
+    metadata_: Mapped[dict] = mapped_column("metadata", JSONType, default=dict)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    document: Mapped[KnowledgeDocument] = relationship(back_populates="chunks")
+
+
+class Lead(UUIDPKMixin, TimestampMixin, Base):
+    __tablename__ = "leads"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('new','contacted','qualified','converted','closed')",
+            name="ck_leads_status",
+        ),
+        Index("ix_leads_customer", "customer_id"),
+        Index("ix_leads_conversation", "conversation_id"),
+    )
+
+    customer_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("customers.id", ondelete="SET NULL"))
+    conversation_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("conversations.id", ondelete="SET NULL"))
+    name: Mapped[str | None] = mapped_column(String(200))
+    email: Mapped[str | None] = mapped_column(String(320), index=True)
+    phone: Mapped[str | None] = mapped_column(String(32), index=True)
+    company_name: Mapped[str | None] = mapped_column(String(200))
+    service_interest: Mapped[str] = mapped_column(String(200))
+    requirements: Mapped[str] = mapped_column(Text)
+    budget_range: Mapped[str | None] = mapped_column(String(100))
+    expected_timeline: Mapped[str | None] = mapped_column(String(100))
+    preferred_contact_method: Mapped[str | None] = mapped_column(String(32))
+    consent_to_contact: Mapped[bool] = mapped_column(Boolean, default=False)
+    status: Mapped[str] = mapped_column(String(16), default="new")
+
+
+class Complaint(UUIDPKMixin, TimestampMixin, Base):
+    __tablename__ = "complaints"
+    __table_args__ = (
+        CheckConstraint(
+            "priority IN ('low','normal','high','urgent')",
+            name="ck_complaints_priority",
+        ),
+        CheckConstraint(
+            "status IN ('new','reviewing','resolved','closed')",
+            name="ck_complaints_status",
+        ),
+        Index("ix_complaints_customer", "customer_id"),
+        Index("ix_complaints_conversation", "conversation_id"),
+    )
+
+    customer_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("customers.id", ondelete="SET NULL"))
+    conversation_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("conversations.id", ondelete="CASCADE"), index=True)
+    category: Mapped[str | None] = mapped_column(String(64))
+    description: Mapped[str] = mapped_column(Text)
+    priority: Mapped[str] = mapped_column(String(16), default="normal")
+    status: Mapped[str] = mapped_column(String(16), default="new")
+    assigned_to: Mapped[str | None] = mapped_column(String(100))
+
+
+class Handoff(UUIDPKMixin, TimestampMixin, Base):
+    __tablename__ = "handoffs"
+    __table_args__ = (
+        CheckConstraint(
+            "destination IN ('whatsapp')",
+            name="ck_handoffs_destination",
+        ),
+        CheckConstraint(
+            "status IN ('offered','clicked','human_connected','closed')",
+            name="ck_handoffs_status",
+        ),
+        Index("ix_handoffs_conversation", "conversation_id"),
+    )
+
+    conversation_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("conversations.id", ondelete="CASCADE"), index=True)
+    reason: Mapped[str] = mapped_column(String(64))
+    summary: Mapped[str] = mapped_column(Text)
+    destination: Mapped[str] = mapped_column(String(16), default="whatsapp")
+    status: Mapped[str] = mapped_column(String(16), default="offered")

@@ -12,7 +12,15 @@ from app.main import create_app
 
 @pytest.fixture
 def settings() -> Settings:
-    return Settings(app_env="test", app_secret_key="test-secret-key", database_url="sqlite+aiosqlite://")
+    return Settings(
+        app_env="test",
+        app_secret_key="test-secret-key",
+        database_url="sqlite+aiosqlite://",
+        embedding_provider="mock",
+        embedding_dimensions=384,
+        llm_provider="mock",
+        llm_model="mock-model",
+    )
 
 
 @pytest_asyncio.fixture
