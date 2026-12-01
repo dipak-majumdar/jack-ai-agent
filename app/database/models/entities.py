@@ -1,0 +1,98 @@
+import uuid
+from datetime import datetime
+
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.database.models.base import Base, JSONType, TimestampMixin, UUIDPKMixin, utcnow
+
+
+class Customer(UUIDPKMixin, TimestampMixin, Base):
+    __tablename__ = "customers"
+    __table_args__ = (
+        CheckConstraint("identity_status IN ('anonymous','unverified','verified')", name="ck_customers_identity_status"),
+    )
+
+    name: Mapped[str | None] = mapped_column(String(200))
+    email: Mapped[str | None] = mapped_column(String(320), index=True)
+    phone: Mapped[str | None] = mapped_column(String(32))
+    company_name: Mapped[str | None] = mapped_column(String(200))
+    identity_status: Mapped[str] = mapped_column(String(16), default="anonymous")
+    consent_to_contact: Mapped[bool] = mapped_column(Boolean, default=False)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class VisitorSession(UUIDPKMixin, Base):
+    __tablename__ = "visitor_sessions"
+
+    customer_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("customers.id", ondelete="SET NULL"))
+    session_token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    user_agent_summary: Mapped[str | None] = mapped_column(String(200))
+
+
+class Conversation(UUIDPKMixin, TimestampMixin, Base):
+    __tablename__ = "conversations"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('active','waiting_for_customer','handoff_requested','closed')",
+            name="ck_conversations_status",
+        ),
+        Index("ix_conversations_session", "visitor_session_id"),
+    )
+
+    customer_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("customers.id", ondelete="SET NULL"))
+    visitor_session_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("visitor_sessions.id", ondelete="SET NULL")
+    )
+    status: Mapped[str] = mapped_column(String(24), default="active")
+    channel: Mapped[str] = mapped_column(String(16), default="website")
+    summary: Mapped[str | None] = mapped_column(Text)
+    language: Mapped[str | None] = mapped_column(String(16))
+    last_message_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    next_sequence_id: Mapped[int] = mapped_column(Integer, default=1)
+
+    messages: Mapped[list["Message"]] = relationship(back_populates="conversation", cascade="all, delete-orphan")
+
+
+class Message(UUIDPKMixin, Base):
+    __tablename__ = "messages"
+    __table_args__ = (
+        UniqueConstraint("conversation_id", "sequence_id", name="uq_messages_conversation_sequence"),
+        UniqueConstraint("conversation_id", "client_message_id", name="uq_messages_client_message_id"),
+        CheckConstraint("role IN ('user','assistant','tool','system')", name="ck_messages_role"),
+        CheckConstraint(
+            "status IN ('persisted','streaming','completed','failed')", name="ck_messages_status"
+        ),
+    )
+
+    conversation_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("conversations.id", ondelete="CASCADE"), index=True
+    )
+    sequence_id: Mapped[int] = mapped_column(BigInteger)
+    client_message_id: Mapped[str | None] = mapped_column(String(64))
+    role: Mapped[str] = mapped_column(String(16))
+    content: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(16), default="persisted")
+    metadata_: Mapped[dict] = mapped_column("metadata", JSONType, default=dict)
+    model_provider: Mapped[str | None] = mapped_column(String(64))
+    model_name: Mapped[str | None] = mapped_column(String(128))
+    input_tokens: Mapped[int | None] = mapped_column(Integer)
+    output_tokens: Mapped[int | None] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    conversation: Mapped[Conversation] = relationship(back_populates="messages")
