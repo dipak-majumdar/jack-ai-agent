@@ -221,3 +221,29 @@ class Handoff(UUIDPKMixin, TimestampMixin, Base):
     summary: Mapped[str] = mapped_column(Text)
     destination: Mapped[str] = mapped_column(String(16), default="whatsapp")
     status: Mapped[str] = mapped_column(String(16), default="offered")
+
+
+class KnowledgeIngestionJob(UUIDPKMixin, TimestampMixin, Base):
+    """Track knowledge ingestion jobs for monitoring and re-indexing."""
+    __tablename__ = "knowledge_ingestion_jobs"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('pending','running','completed','failed','cancelled')",
+            name="ck_knowledge_ingestion_jobs_status",
+        ),
+        CheckConstraint(
+            "job_type IN ('crawl','ingest_faq','ingest_document','reindex','sitemap')",
+            name="ck_knowledge_ingestion_jobs_type",
+        ),
+    )
+
+    job_type: Mapped[str] = mapped_column(String(32), index=True)  # crawl, ingest_faq, ingest_document, reindex, sitemap
+    status: Mapped[str] = mapped_column(String(16), default="pending", index=True)
+    source_config: Mapped[dict] = mapped_column("metadata", JSONType, default=dict)  # URLs, category, etc.
+    documents_processed: Mapped[int] = mapped_column(Integer, default=0)
+    chunks_created: Mapped[int] = mapped_column(Integer, default=0)
+    chunks_updated: Mapped[int] = mapped_column(Integer, default=0)
+    errors: Mapped[list[str]] = mapped_column(JSONType, default=list)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    error_message: Mapped[str | None] = mapped_column(Text)

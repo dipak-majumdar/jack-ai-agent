@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1 import conversations, health
 from app.api.v1 import llm_test
+from app.api.v1 import admin_knowledge
 from app.config import Settings, get_settings
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import configure_logging
@@ -39,6 +40,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(health.router, prefix="/api/v1")
     app.include_router(conversations.router, prefix="/api/v1")
     app.include_router(llm_test.router, prefix="/api/v1")
+    app.include_router(admin_knowledge.router, prefix="/api/v1")
     return app
 
 
