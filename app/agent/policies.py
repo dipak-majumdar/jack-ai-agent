@@ -43,20 +43,20 @@ class AgentPolicies:
             self.complaint_keywords = [
                 "complaint", "complain", "unhappy", "dissatisfied", "problem", "issue",
                 "wrong", "bad", "terrible", "awful", "horrible", "disappointed",
-                "frustrated", "angry", "upset", "refund", "cancel", "lawsuit",
+                "frustrated", "angry", "upset", "cancel", "lawsuit",
                 "legal", "lawyer", "court", "sue", "damages", "compensation",
                 "शिकायत", "नाखुश", "समस्या", "गलत", "बुरा", "निराश",
-                "शिकায়ত", "দুঃখিত", "সমস্যা", "ভুল", "খারাপ", "নিরাশ",
+                "শিকায়ত", "দুঃখিত", "সমস্যা", "ভুল", "খারাপ", "নিরাশ",
             ]
 
         if self.escalation_keywords is None:
             self.escalation_keywords = [
                 "lawyer", "attorney", "legal action", "lawsuit", "court", "sue",
-                "refund", "money back", "compensation", "damages",
+                "money back", "compensation", "damages",
                 "data breach", "privacy", "gdpr", "personal data",
                 "safety", "harm", "danger", "threat",
-                "वकील", "कानूनी", "मुकदमा", "रिफंड", "पैसा वापस",
-                "বকিল", "কানুন", "মামলা", "রিফান্ড", "পারিশোধিক",
+                "वकील", "कानूनी", "मुकदमा", "पैसा वापस",
+                "বকিল", "কানুন", "মামলা", "পারিশোধিক",
             ]
 
         if self.supported_languages is None:

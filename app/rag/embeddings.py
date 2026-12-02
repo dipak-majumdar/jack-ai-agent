@@ -57,6 +57,73 @@ class NvidiaNimEmbeddingProvider(EmbeddingProvider):
         return embeddings[0]
 
 
+class GeminiEmbeddingProvider(EmbeddingProvider):
+    """Google Gemini embedding provider using google-generativeai SDK."""
+
+    def __init__(
+        self,
+        model: str,
+        dimensions: int,
+        api_key: str = "",
+    ):
+        super().__init__(model, dimensions)
+        import google.generativeai as genai
+
+        genai.configure(api_key=api_key)
+        self.client = genai
+
+    async def embed_texts(self, texts: list[str]) -> list[list[float]]:
+        """Generate embeddings for multiple texts."""
+        import google.generativeai as genai
+
+        all_embeddings = []
+        # Gemini embedding API processes one text at a time for embed_content
+        for text in texts:
+            try:
+                result = await genai.embed_content_async(
+                    model=self.model,
+                    content=text,
+                    task_type="retrieval_document",
+                )
+                embedding = result["embedding"]
+                # Ensure correct dimensions (truncate or pad)
+                if len(embedding) > self.dimensions:
+                    embedding = embedding[: self.dimensions]
+                elif len(embedding) < self.dimensions:
+                    embedding = embedding + [0.0] * (self.dimensions - len(embedding))
+                all_embeddings.append(embedding)
+            except Exception as e:
+                # Log error and use zero vector as fallback
+                import logging
+
+                logging.getLogger(__name__).error(f"Failed to embed text: {e}")
+                all_embeddings.append([0.0] * self.dimensions)
+        return all_embeddings
+
+    async def embed_query(self, text: str) -> list[float]:
+        """Generate embedding for a single query."""
+        import google.generativeai as genai
+
+        try:
+            result = await genai.embed_content_async(
+                model=self.model,
+                content=text,
+                task_type="retrieval_query",
+            )
+            embedding = result["embedding"]
+            # Ensure correct dimensions
+            if len(embedding) > self.dimensions:
+                embedding = embedding[: self.dimensions]
+            elif len(embedding) < self.dimensions:
+                embedding = embedding + [0.0] * (self.dimensions - len(embedding))
+            return embedding
+        except Exception as e:
+            import logging
+
+            logging.getLogger(__name__).error(f"Failed to embed query: {e}")
+            return [0.0] * self.dimensions
+
+
 class MockEmbeddingProvider(EmbeddingProvider):
     """Mock embedding provider for testing."""
 
@@ -109,6 +176,20 @@ def create_embedding_provider(settings: Settings) -> EmbeddingProvider:
             model=model,
             dimensions=dims,
             base_url=base_url,
+            api_key=api_key,
+        )
+
+    if provider == "gemini":
+        model = getattr(settings, "embedding_model", "") or "models/gemini-embedding-2"
+        dims = getattr(settings, "embedding_dimensions", 0) or 0
+        if not dims:
+            raise ValueError("EMBEDDING_DIMENSIONS is required for Gemini embedding provider")
+        api_key = getattr(settings, "embedding_api_key", "") or ""
+        if not api_key:
+            raise ValueError("EMBEDDING_API_KEY is required for Gemini embedding provider")
+        return GeminiEmbeddingProvider(
+            model=model,
+            dimensions=dims,
             api_key=api_key,
         )
 

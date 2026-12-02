@@ -156,16 +156,33 @@ class AgentOrchestrator:
                 query = f"{last_user} {state.current_message}"
 
         # Retrieve
-        chunks = await self.retriever.retrieve(
+        retrieved_chunks = await self.retriever.retrieve(
             query=query,
             language=state.language if state.language in self.policies.supported_languages else None,
         )
+
+        # Convert RetrievedChunk objects to dicts
+        chunks = [
+            {
+                "chunk_id": str(c.chunk_id),
+                "document_id": str(c.document_id),
+                "content": c.content,
+                "heading_path": c.heading_path,
+                "source_url": c.source_url,
+                "title": c.title,
+                "category": c.category,
+                "language": c.language,
+                "score": c.score,
+                "metadata": c.metadata,
+            }
+            for c in retrieved_chunks
+        ]
 
         # Rerank if available
         if self.reranker and chunks:
             from app.rag.retriever import RetrievedChunk
 
-            retrieved_chunks = [
+            rerank_chunks = [
                 RetrievedChunk(
                     chunk_id=uuid.UUID(c["chunk_id"]),
                     document_id=uuid.UUID(c["document_id"]),
@@ -180,7 +197,7 @@ class AgentOrchestrator:
                 )
                 for c in chunks
             ]
-            reranked = await self.reranker.rerank(query, retrieved_chunks, self.settings.rag_final_k)
+            reranked = await self.reranker.rerank(query, rerank_chunks, self.settings.rag_final_k)
             chunks = [
                 {
                     "chunk_id": str(c.chunk_id),

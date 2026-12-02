@@ -141,7 +141,7 @@ class KnowledgeChunk(UUIDPKMixin, Base):
     heading_path: Mapped[str | None] = mapped_column(String(500))
     content: Mapped[str] = mapped_column(Text)
     content_hash: Mapped[str] = mapped_column(String(64))
-    embedding: Mapped[list[float]] = mapped_column(Vector(1536))  # Dimension will be set at runtime
+    embedding: Mapped[list[float]] = mapped_column(Vector(768))  # Gemini embedding-2 dimension
     embedding_provider: Mapped[str] = mapped_column(String(64))
     embedding_model: Mapped[str] = mapped_column(String(128))
     index_version: Mapped[int] = mapped_column(Integer, default=1)
