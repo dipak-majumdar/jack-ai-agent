@@ -15,6 +15,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
 )
+from sqlalchemy.dialects import postgresql
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.models.base import Base, JSONType, TimestampMixin, UUIDPKMixin, utcnow
@@ -132,6 +133,7 @@ class KnowledgeChunk(UUIDPKMixin, Base):
         Index("ix_knowledge_chunks_document", "document_id"),
         Index("ix_knowledge_chunks_active", "is_active"),
         Index("ix_knowledge_chunks_embedding", "embedding", postgresql_using="hnsw", postgresql_ops={"embedding": "vector_cosine_ops"}),
+        Index("ix_knowledge_chunks_search_vector", "search_vector", postgresql_using="gin"),
     )
 
     document_id: Mapped[uuid.UUID] = mapped_column(
@@ -148,6 +150,8 @@ class KnowledgeChunk(UUIDPKMixin, Base):
     metadata_: Mapped[dict] = mapped_column("metadata", JSONType, default=dict)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    # Full-text search vector (tsvector) - use TSVECTOR for PostgreSQL, Text for SQLite
+    search_vector = mapped_column(postgresql.TSVECTOR().with_variant(Text, "sqlite"), nullable=True)
 
     document: Mapped[KnowledgeDocument] = relationship(back_populates="chunks")
 
