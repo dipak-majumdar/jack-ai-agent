@@ -33,11 +33,11 @@ class MessageOut(BaseModel):
     role: str
     content: str
     status: str
-    metadata: dict[str, Any] | None = None
-    model_provider: str | None = None
-    model_name: str | None = None
-    input_tokens: int | None = None
-    output_tokens: int | None = None
+    # metadata: dict[str, Any] | None = None
+    # model_provider: str | None = None
+    # model_name: str | None = None
+    # input_tokens: int | None = None
+    # output_tokens: int | None = None
     created_at: datetime
 
     @classmethod

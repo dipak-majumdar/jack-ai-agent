@@ -11,6 +11,7 @@ from app.agent.policies import DEFAULT_POLICIES, AgentPolicies
 from app.agent.prompts import INTENT_CLASSIFICATION_PROMPT, RESPONSE_GENERATION_PROMPT
 from app.agent.schemas import AgentInput, AgentOutput
 from app.agent.state import AgentRunState, ConversationMemory
+from app.agent.tools.knowledge_search import SearchKnowledgeInput
 from app.agent.tools import (
     CREATE_COMPLAINT_TOOL,
     CREATE_HANDOFF_TOOL,
@@ -415,7 +416,8 @@ class AgentOrchestrator:
 
         if tool_name == "search_knowledge_base":
             # Re-retrieve with specific parameters
-            input_data = type("obj", (object,), arguments)()
+            # Validate/default optional fields before the tool accesses them.
+            input_data = SearchKnowledgeInput.model_validate(arguments)
             result = await search_knowledge_base(self.retriever, input_data)
             # Update state with new chunks
             state.retrieved_chunks = result.chunks
